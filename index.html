@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Our road atlas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#12479b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Our road atlas</h1>
+  <form id="search" role="search">
+    <input id="place" type="search" placeholder="Go to a town or address" aria-label="Go to a town or address" autocomplete="off">
+    <button>Go</button>
+  </form>
+  <button id="navopen" type="button" aria-expanded="false" aria-controls="nav">Plan a trip</button>
+</header>
+
+<main>
+  <div id="left">
+  <section id="progress" aria-label="Trip progress" hidden>
+    <div id="bar"></div>
+    <p><b id="where"></b><span id="key"></span></p>
+  </section>
+  <section id="mapside" aria-label="Map">
+    <div id="map"></div>
+    <div id="hint" role="status" hidden></div>
+    <div id="offnote" role="status" hidden>No signal, showing your saved map</div>
+    <div id="tools" role="toolbar" aria-label="Marking tools">
+      <button data-tool="up"></button>
+      <button data-tool="down"></button>
+      <button data-tool="stop"></button>
+    </div>
+    <div id="drawing" hidden>
+      <button id="undoPoint">Undo tap</button>
+      <button id="cancel">Cancel</button>
+      <button id="finish" class="main">Finish</button>
+    </div>
+    <button id="find" type="button" aria-label="Where am I?">Where am I?</button>
+  </section>
+  </div>
+
+  <aside id="panel" aria-label="Notes">
+    <button id="sheet" aria-expanded="false" aria-controls="inner">Notes</button>
+    <div id="inner">
+      <div id="listview">
+        <div class="trip">
+          <label for="trip">Trip</label>
+          <select id="trip"></select>
+          <button id="newTrip">New trip</button>
+        </div>
+        <form id="tripform" hidden>
+          <label for="tripname">Trip name</label>
+          <input id="tripname" maxlength="80" placeholder="Utah, spring 2027" autocomplete="off">
+          <div class="row"><button class="main">Save trip</button><button type="button" id="tripcancel">Cancel</button></div>
+        </form>
+        <div class="row" id="tripact"><button class="link" id="renameTrip">Rename trip</button><button class="link" id="deleteTrip">Delete trip</button></div>
+        <p id="tally"></p>
+        <div id="filters" role="group" aria-label="Show"></div>
+        <input id="words" type="search" placeholder="Search your notes" aria-label="Search your notes" autocomplete="off">
+        <ul id="list"></ul>
+        <footer>
+          <details><summary>Share or back up your notes</summary>
+            <p>Notes are saved in this browser only. To share them, save a copy, send the file, and have the other person add it.</p>
+            <div class="row"><button id="save">Save a copy</button><button id="load">Add someone’s copy</button></div>
+          </details>
+          <input id="file" type="file" accept=".json,application/json" hidden>
+        </footer>
+      </div>
+
+      <form id="editor" hidden>
+        <h2 id="edhead"></h2>
+        <fieldset id="edkind"><legend>What is it?</legend><div class="chips" id="kinds"></div></fieldset>
+        <fieldset><legend>Verdict</legend><div class="chips" id="verdict"></div></fieldset>
+        <label for="edtitle">Name</label>
+        <input id="edtitle" maxlength="120" autocomplete="off">
+        <label for="ednote">Comment</label>
+        <textarea id="ednote" rows="5" maxlength="2000"></textarea>
+        <div class="two">
+          <div><label for="eddate">Date driven</label><input id="eddate" type="date"></div>
+          <div><label for="edtrip">Trip</label><select id="edtrip"></select></div>
+        </div>
+        <div class="row"><button class="main">Done</button><button type="button" id="goto">Add to plan</button><button type="button" id="delete">Delete</button></div>
+        <p class="small">Changes save as you type.</p>
+      </form>
+
+      <form id="nav" hidden>
+        <div class="head"><h2>Plan a trip</h2><button type="button" id="navclose" class="plain" aria-label="Close trip planner"></button></div>
+        <div id="plantriprow"><label for="plantrip">Trip</label><select id="plantrip"></select></div>
+        <ol id="places"></ol>
+        <div class="row links"><button type="button" class="plain" id="addplace">Add a place</button><button type="button" class="plain" id="reverse">Reverse</button><button type="button" class="plain" id="clearplan">Clear</button></div>
+        <button class="main wide" id="navgo">Plan my route</button>
+        <p id="navsay" role="status" hidden></p>
+        <div id="result" hidden>
+          <div id="routes" role="group" aria-label="Choose a route"></div>
+          <p class="small">Times don’t include traffic.</p>
+          <h3>Along the way</h3>
+          <ul id="along"></ul>
+          <section id="offline" aria-label="Offline copy">
+            <button type="button" class="wide" id="savetrip">Save trip for offline</button>
+            <progress id="savebar" max="1" value="0" aria-label="Saving" hidden></progress>
+            <p class="small" id="savesay" role="status"></p>
+            <button type="button" class="plain" id="savestop" hidden>Stop</button>
+            <button type="button" class="plain" id="dropsaved" hidden>Remove offline copy</button>
+          </section>
+          <section id="google" aria-label="Google Maps">
+            <div id="gmaps"></div>
+            <p class="small">Includes every place in your plan, for spoken directions. Google may choose different roads between them.</p>
+            <button type="button" class="wide" id="kml">Save stops for My Maps</button>
+            <details id="kmlhow"><summary>How to add the file to Google</summary>
+              <ol><li>On a computer, open <a href="https://www.google.com/maps/d/" target="_blank" rel="noopener">Google My Maps</a> and create a new map.</li><li>Under the new layer, choose Import.</li><li>Pick the file you just saved. Your stops, comments and colored roads appear as pins and lines.</li></ol>
+            </details>
+          </section>
+          <h3>Turn by turn</h3>
+          <ol id="steps"></ol>
+        </div>
+      </form>
+    </div>
+  </aside>
+</main>
+<div id="toast" role="status" hidden><span></span><button hidden></button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="sample.js"></script>
+<script src="config.js"></script>
+<script src="places.js"></script>
+<script src="suggest.js"></script>
+<script src="directions.js"></script>
+<script src="export.js"></script>
+<script src="offline.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
