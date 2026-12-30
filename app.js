@@ -61,23 +61,30 @@ function clean(raw) {
   return { trips, marks };
 }
 
+// Earlier versions came with an example trip. Take it out, except for anything the person edited or put in a plan.
+function dropExample(d) {
+  const planned = new Set(d.trips.flatMap(t => t.plan.map(p => p.road)));
+  for (const t of d.trips.filter(t => t.example)) {
+    d.marks = d.marks.filter(m => m.trip !== t.id || m.edited || planned.has(m.id));
+    if (!d.marks.some(m => m.trip === t.id) && !t.plan.some(p => p.text)) d.trips = d.trips.filter(x => x !== t);
+    t.example = false;
+  }
+  return d;
+}
+
 let data, blocked = false;
 function read() {
   let text = null;
   try { text = localStorage.getItem(KEY); } catch { return null; }
   if (!text) return null;
-  try { return clean(JSON.parse(text)); }
+  try { return dropExample(clean(JSON.parse(text))); }
   catch { try { localStorage.setItem(KEY + '-damaged', text); } catch {} return null; }
 }
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); blocked = false; }
   catch { if (!blocked) toast('This browser could not save that. Use “Save a copy” so you don’t lose your notes.'); blocked = true; }
 }
-data = read();
-if (!data) {
-  const id = uid();
-  data = { trips: [{ id, name: SAMPLE.name, example: true }], marks: SAMPLE.marks.map(m => ({ date: '', edited: 0, ...m, id: uid(), trip: id })) };
-}
+data = read() || { trips: [], marks: [] };
 
 let navOpen = false;
 let trip = 'all', filter = 'all', words = '', editing = null, draft = null;
@@ -267,10 +274,8 @@ function finish() {
   add({ type: 'road', rating: d.tool, title, line: d.legs.flatMap((l, i) => i ? l.line.slice(1) : l.line), meters: d.legs.reduce((s, l) => s + l.meters, 0) });
 }
 function add(m) {
-  // New marks never go in the example trip, because it is left out when copies are combined.
-  const current = data.trips.find(t => t.id === trip && !t.example);
-  let t = (current || data.trips.findLast(t => !t.example))?.id;
-  if (!t) { t = uid(); data.trips.push({ id: t, name: 'My trip', example: false }); }
+  let t = (data.trips.find(t => t.id === trip) || data.trips.at(-1))?.id;
+  if (!t) { t = uid(); data.trips.push({ id: t, name: 'My trip' }); }
   if (trip !== 'all') trip = t;
   m = { id: uid(), trip: t, note: '', date: today(), edited: Date.now(), ...m };
   data.marks.push(m);
@@ -297,6 +302,7 @@ function render() {
   $('sheet').textContent = navOpen ? 'Trip plan' : `Notes (${here.length})`;
   $('filters').innerHTML = Object.entries(FILTERS).map(([k, v]) =>
     `<button data-f="${k}" aria-pressed="${k === filter}"${k === 'up' || k === 'down' ? ` aria-label="${v}">${icon('thumb', k === 'down')}` : `>${v}`}</button>`).join('');
+  $('filters').hidden = $('words').hidden = !here.length;
   const marks = shown().reverse(); // newest first
   $('list').replaceChildren(...marks.map(m => {
     const li = document.createElement('li'), b = document.createElement('button');
@@ -313,7 +319,7 @@ function render() {
   if (!marks.length) {
     const li = document.createElement('li');
     li.className = 'none';
-    li.textContent = here.length ? 'Nothing matches. Try another filter or word.' : 'Nothing marked yet. Pick a highlighter on the map and tap two points along a road.';
+    li.textContent = here.length ? 'Nothing matches. Try another filter or word.' : 'Nothing marked yet. Press Good road, Bad road or Add a stop on the map to begin.';
     $('list').append(li);
   }
   drawMap(); paintSoon();
@@ -363,7 +369,7 @@ function change(patch) {
 $('edtitle').oninput = e => change({ title: e.target.value });
 $('ednote').oninput = e => change({ note: e.target.value });
 $('eddate').onchange = e => change({ date: e.target.value });
-$('edtrip').onchange = e => { data.trips.find(t => t.id === e.target.value).example = false; change({ trip: e.target.value }); if (trip !== 'all') trip = e.target.value; };
+$('edtrip').onchange = e => { change({ trip: e.target.value }); if (trip !== 'all') trip = e.target.value; };
 for (const [box, key, field] of [['kinds', 'k', 'kind'], ['verdict', 'v', 'rating']]) $(box).onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -442,7 +448,7 @@ const letter = i => String.fromCharCode(65 + plan.slice(0, i).filter((p, n) => !
 function openNav() {
   if (draft) stopDrawing();
   navOpen = true;
-  const want = trip !== 'all' ? trip : data.trips.some(t => t.id === planTrip) ? planTrip : (data.trips.findLast(t => !t.example) || data.trips.at(-1))?.id || null;
+  const want = trip !== 'all' ? trip : data.trips.some(t => t.id === planTrip) ? planTrip : data.trips.at(-1)?.id || null;
   if (want !== planTrip) loadPlan(want);
   if (editing) close(); else { view(); render(); }
   drawPlaces();
@@ -458,7 +464,7 @@ function loadPlan(id) {
 }
 function savePlan() {
   let t = data.trips.find(t => t.id === planTrip);
-  if (!t) { if (!plan.some(p => p.text)) return; t = { id: uid(), name: 'My trip', example: false }; data.trips.push(t); planTrip = t.id; render(); planTrips(); }
+  if (!t) { if (!plan.some(p => p.text)) return; t = { id: uid(), name: 'My trip' }; data.trips.push(t); planTrip = t.id; render(); planTrips(); }
   // Your own position is never saved, and neither are spots looked up through ArcGIS, whose terms for this kind
   // of lookup don't allow it. Both are found again from the text when needed.
   t.plan = plan.map(p => ({ text: p.text, ...(p.at && !p.me && !p.unsaved && { at: [+p.at.lat.toFixed(5), +p.at.lng.toFixed(5)] }), ...(p.me && { me: true }), ...(p.road && { road: p.road }) }));
@@ -823,8 +829,8 @@ $('tripform').onsubmit = e => {
   e.preventDefault();
   const name = $('tripname').value.trim();
   if (!name) return $('tripname').focus();
-  if (renaming) Object.assign(data.trips.find(t => t.id === trip), { name, example: false });
-  else { const t = { id: uid(), name, example: false }; data.trips.push(t); pick(t.id); }
+  if (renaming) Object.assign(data.trips.find(t => t.id === trip), { name });
+  else { const t = { id: uid(), name }; data.trips.push(t); pick(t.id); }
   $('tripform').hidden = true;
   store(); render();
 };
@@ -863,12 +869,12 @@ $('file').onchange = async e => {
   e.target.value = '';
   if (!f) return;
   let got;
-  try { got = clean(JSON.parse(await f.text())); }
+  try { got = dropExample(clean(JSON.parse(await f.text()))); }
   catch { return toast('That file isn’t a road atlas copy.'); }
   let added = 0, updated = 0;
   for (const t of got.trips) {
     const mine = data.trips.find(x => x.id === t.id);
-    if (!mine) { if (!t.example) data.trips.push(t); }
+    if (!mine) data.trips.push(t);
     else if (t.planned > (mine.planned || 0)) {
       Object.assign(mine, { plan: t.plan, planned: t.planned });
       if (planTrip === t.id) loadPlan(t.id);

@@ -1,7 +1,7 @@
 'use strict';
 // Keeps the app itself available without a connection. Saved trips and maps are handled in offline.js.
 const CACHE = 'atlas-app';
-const OWN = ['./', 'style.css', 'config.js', 'places.js', 'suggest.js', 'directions.js', 'export.js', 'offline.js', 'sample.js', 'app.js', 'manifest.webmanifest', 'icon-192.png'];
+const OWN = ['./', 'style.css', 'config.js', 'places.js', 'suggest.js', 'directions.js', 'export.js', 'offline.js', 'app.js', 'tour.js', 'manifest.webmanifest', 'icon-192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 const FONT = 'https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap';
 const FIXED = /^https:\/\/(cdnjs\.cloudflare\.com|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;   // never change once published

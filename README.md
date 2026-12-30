@@ -13,6 +13,6 @@ There is no build step. Any static web host can serve this folder over https.
 - `directions.js` turns router output into plain instructions and finds which notes lie along a route. It also colours the progress bar. Each trip keeps its own plan (an ordered list of places). "Open in Google Maps" hands over the places, not the exact roads.
 - `export.js` makes the Google Maps links (split into parts when a trip has more places than one link allows) and the KML file for Google My Maps.
 - Better address search: put a free ArcGIS Location Platform key in `config.js`. With a key, typing in the address boxes goes to Esri instead of Photon and Nominatim. If the key is missing or refused, the basic search takes over. The code is in `places.js`.
-- `sample.js` is the example trip shown on first visit.
+- `tour.js` is the guided tour shown on a first visit and from "How it works".
 - `offline.js` saves a planned trip (route, directions and a map strip along it) in the browser's cache, using OpenFreeMap, which allows this within the limits noted in the file. Don't switch it to tile.openstreetmap.org: its rules forbid offline copies. `sw.js` keeps the app itself available without a signal, on https or localhost only; if you add a file to the app, add it to the list there too.
 - Anything in this folder is public once hosted, including a key in `config.js`. Notes are not in the folder.
